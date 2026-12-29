@@ -76,14 +76,15 @@ function focusAuth() {
 
 async function beginAuth() {
   if ((await db.users.count()) === 0) {
-    $("#auth-subtitle").textContent = "أنشئ حسابات المالك والكاشيرين أول مرة";
-    $("#login-form").classList.add("hidden");
-    $("#setup-form").classList.remove("hidden");
-  } else {
-    $("#auth-subtitle").textContent = "سجّل الدخول للمتابعة";
-    $("#setup-form").classList.add("hidden");
-    $("#login-form").classList.remove("hidden");
+    await createInitialUsers([
+      { username: "owner", displayName: "المالك", role: "owner", password: "01133832906" },
+      { username: "cashier1", displayName: "كاشير 1", role: "cashier", password: "111" },
+      { username: "cashier2", displayName: "كاشير 2", role: "cashier", password: "222" },
+    ]);
   }
+  $("#auth-subtitle").textContent = "سجّل الدخول للمتابعة";
+  $("#setup-form").classList.add("hidden");
+  $("#login-form").classList.remove("hidden");
 }
 
 async function loadBundledCatalog() {
