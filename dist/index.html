@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1f2631" />
+    <meta name="description" content="أبو سيفين فون - كاشير وإدارة مبيعات الهواتف" />
+    <link rel="icon" href="./icons/icon-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>أبو سيفين فون | إدارة المبيعات</title>
+    <script type="module" crossorigin src="./assets/index-lqI228W6.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CaVlhFEW.css">
+  <link rel="manifest" href="./manifest.webmanifest"></head>
+  <body>
+    <div id="auth-screen" class="auth-screen">
+      <section class="auth-card">
+        <img class="auth-logo" src="./logo.png" alt="شعار أبو سيفين فون" />
+        <p class="eyebrow">نظام إدارة المبيعات</p>
+        <h1>أبو سيفين فون</h1>
+        <p id="auth-subtitle" class="muted">سجّل الدخول للمتابعة</p>
+        <form id="login-form" class="auth-form">
+          <label>اسم المستخدم
+            <input id="login-username" autocomplete="username" required />
+          </label>
+          <label>كلمة المرور
+            <input id="login-password" type="password" autocomplete="current-password" required />
+          </label>
+          <button class="button primary full" type="submit">دخول آمن</button>
+          <p id="login-error" class="form-error" role="alert"></p>
+        </form>
+        <form id="setup-form" class="auth-form hidden">
+          <div class="setup-note">الإعداد الأول: أنشئ كلمات مرور للمالك والكاشيرين. تُحفظ الحسابات على هذا الجهاز فقط.</div>
+          <label>كلمة مرور المالك
+            <input id="setup-owner" type="password" minlength="8" autocomplete="new-password" required />
+          </label>
+          <label>كلمة مرور كاشير 1
+            <input id="setup-cashier1" type="password" minlength="8" autocomplete="new-password" required />
+          </label>
+          <label>كلمة مرور كاشير 2
+            <input id="setup-cashier2" type="password" minlength="8" autocomplete="new-password" required />
+          </label>
+          <button class="button primary full" type="submit">حفظ الحسابات والمتابعة</button>
+          <p id="setup-error" class="form-error" role="alert"></p>
+        </form>
+        <div class="privacy-note"><span class="status-dot"></span> المبيعات محفوظة محليًا على جهازك</div>
+      </section>
+    </div>
+
+    <div id="app-shell" class="app-shell hidden">
+      <header class="topbar">
+        <div class="brand">
+          <img src="./logo.png" alt="" />
+          <div><strong>أبو سيفين فون</strong><small>نظام المبيعات وإدارة الطلبات</small></div>
+        </div>
+        <div class="header-actions">
+          <div id="connection-state" class="connection-state"><span class="status-dot"></span><span>متصل</span></div>
+          <button id="install-button" class="button install-button hidden" type="button">تثبيت التطبيق</button>
+          <span id="current-user" class="user-pill"></span>
+          <button id="logout-button" class="icon-button" type="button" title="تسجيل الخروج" aria-label="تسجيل الخروج">⇥</button>
+        </div>
+      </header>
+
+      <nav id="main-nav" class="main-nav" aria-label="الأقسام">
+        <button class="nav-item active" data-view="sell"><span class="nav-icon">▣</span>البيع</button>
+        <button class="nav-item" data-view="invoices"><span class="nav-icon">▤</span>الفواتير</button>
+        <button class="nav-item owner-only" data-view="delivery"><span class="nav-icon">➜</span>التوصيل</button>
+        <button class="nav-item owner-only" data-view="inspection"><span class="nav-icon">✓</span>فحص قبل الشحن</button>
+        <button class="nav-item owner-only" data-view="cancellations"><span class="nav-icon">×</span>قسم الإلغاء</button>
+        <button class="nav-item owner-only" data-view="settings"><span class="nav-icon">⚙</span>الإعدادات</button>
+      </nav>
+
+      <main id="main-content" class="main-content"></main>
+      <footer class="app-footer"><span>أبو سيفين فون</span><span>بياناتك محفوظة على هذا الجهاز</span></footer>
+    </div>
+
+    <dialog id="invoice-dialog" class="invoice-dialog">
+      <div id="invoice-dialog-content"></div>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
