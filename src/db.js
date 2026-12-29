@@ -28,7 +28,7 @@ async function digestPassword(password, salt) {
 
 export async function createInitialUsers(credentials) {
   const users = await Promise.all(credentials.map(async ({ username, displayName, role, password }) => {
-    if (password.length < 8) throw new Error("استخدم كلمة مرور من 8 أحرف على الأقل.");
+    if (!password) throw new Error("يجب إدخال كلمة مرور لكل حساب.");
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const hash = await digestPassword(password, salt);
     return { username, displayName, role, salt: Array.from(salt), hash };
