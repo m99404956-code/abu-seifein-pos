@@ -39,6 +39,22 @@ export async function createInitialUsers(credentials) {
   });
 }
 
+export async function ensureInitialUsers(credentials) {
+  const users = await Promise.all(credentials.map(async ({ username, displayName, role, password }) => {
+    if (!password) throw new Error("يجب إدخال كلمة مرور لكل حساب.");
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const hash = await digestPassword(password, salt);
+    return { username, displayName, role, salt: Array.from(salt), hash };
+  }));
+  await db.transaction("rw", db.users, db.settings, async () => {
+    const marker = await db.settings.get("initialAccountRevision");
+    if (marker?.value === 2) return;
+    await db.users.clear();
+    await db.users.bulkAdd(users);
+    await db.settings.put({ key: "initialAccountRevision", value: 2 });
+  });
+}
+
 export async function verifyUser(username, password) {
   const user = await db.users.get(username.trim().toLowerCase());
   if (!user) return null;

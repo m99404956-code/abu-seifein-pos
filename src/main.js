@@ -12,6 +12,7 @@ import {
 import {
   createInitialUsers,
   db,
+  ensureInitialUsers,
   getSetting,
   saveInvoice,
   saveProducts,
@@ -75,13 +76,11 @@ function focusAuth() {
 }
 
 async function beginAuth() {
-  if ((await db.users.count()) === 0) {
-    await createInitialUsers([
-      { username: "owner", displayName: "المالك", role: "owner", password: "01133832906" },
-      { username: "cashier1", displayName: "كاشير 1", role: "cashier", password: "111" },
-      { username: "cashier2", displayName: "كاشير 2", role: "cashier", password: "222" },
-    ]);
-  }
+  await ensureInitialUsers([
+    { username: "owner", displayName: "المالك", role: "owner", password: "01133832906" },
+    { username: "cashier1", displayName: "كاشير 1", role: "cashier", password: "111" },
+    { username: "cashier2", displayName: "كاشير 2", role: "cashier", password: "222" },
+  ]);
   $("#auth-subtitle").textContent = "سجّل الدخول للمتابعة";
   $("#setup-form").classList.add("hidden");
   $("#login-form").classList.remove("hidden");
