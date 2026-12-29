@@ -1,0 +1,33 @@
+{
+  "name": "abu-seifein-pos",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dexie": "4.4.7",
+    "exceljs": "4.4.0",
+    "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "vite": "8.4.6",
+    "vite-plugin-pwa": "2.0.0"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    },
+    "workbox-build": {
+      "glob": {
+        ".": "^14.0.6",
+        "minimatch": "^11.0.31"
+      }
+    }
+  }
+}
