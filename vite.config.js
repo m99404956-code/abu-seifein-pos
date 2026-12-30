@@ -17,8 +17,8 @@ export default defineConfig({
         scope: ".",
         display: "standalone",
         orientation: "any",
-        background_color: "#f6f0e4",
-        theme_color: "#1f2631",
+        background_color: "#f7f8fa",
+        theme_color: "#19212c",
         icons: [
           {
             src: "icons/icon-192.png",
