@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["logo.png", "icons/icon-192.png", "icons/icon-512.png", "assets/catalog.pdf"],
+      includeAssets: ["logo.png", "icons/icon-192.png", "icons/icon-512.png", "assets/catalog.pdf", "assets/catalog.csv"],
       manifest: {
         name: "أبو سيفين فون - كاشير",
         short_name: "أبو سيفين",
@@ -35,7 +35,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,png,svg,webmanifest,pdf}"],
+        globPatterns: ["**/*.{js,css,html,png,svg,webmanifest,pdf,csv}"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),

@@ -94,12 +94,14 @@ async function beginAuth() {
 }
 
 async function loadBundledCatalog() {
-  if (await db.products.count()) return;
-  const response = await fetch(`${import.meta.env.BASE_URL}assets/catalog.pdf`);
+  const revision = Number(await getSetting("bundledCatalogRevision", 0));
+  if (revision >= 1) return;
+  const response = await fetch(`${import.meta.env.BASE_URL}assets/catalog.csv`);
   if (!response.ok) throw new Error("تعذر تحميل قائمة الأسعار المرفقة.");
-  const file = new File([await response.blob()], "Abu-Seifein-672-Models.pdf", { type: "application/pdf" });
+  const file = new File([await response.blob()], "Mobile-Prices-672-Egypt-2026-12-30.csv", { type: "text/csv" });
   const products = await parsePriceFile(file);
   await saveProducts(products);
+  await saveSettings({ bundledCatalogRevision: 1 });
   showToast(`تم تحميل ${products.length} موديلًا من قائمة الأسعار.`);
 }
 

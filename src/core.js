@@ -110,16 +110,36 @@ export function parseCsv(text) {
   const idIndex = headers.indexOf("id");
   const nameIndex = headers.indexOf("name");
   const priceIndex = headers.indexOf("price");
+  const egyptCatalog = idIndex < 0 && headers.includes("الكود");
   if (idIndex < 0 || nameIndex < 0 || priceIndex < 0) {
-    throw new Error("يجب أن يحتوي ملف CSV على الأعمدة: id,name,price.");
+    if (!egyptCatalog) throw new Error("يجب أن يحتوي ملف CSV على الأعمدة: id,name,price.");
+  }
+
+  const sourceIdIndex = egyptCatalog ? headers.indexOf("الكود") : idIndex;
+  const sourceNameIndex = egyptCatalog ? -1 : nameIndex;
+  const costIndex = egyptCatalog ? headers.indexOf("سعر_التكلفة_جنيه") : priceIndex;
+  const marginIndex = egyptCatalog ? headers.indexOf("هامش_الربح_%_قابل_للتعديل") : -1;
+  const brandIndex = egyptCatalog ? headers.indexOf("الماركة") : -1;
+  const modelIndex = egyptCatalog ? headers.indexOf("الموديل") : -1;
+  const ramIndex = egyptCatalog ? headers.indexOf("الرام_gb") : -1;
+  const storageIndex = egyptCatalog ? headers.indexOf("المساحة_gb") : -1;
+  const networkIndex = egyptCatalog ? headers.indexOf("الشبكة") : -1;
+  if (egyptCatalog && [costIndex, marginIndex, brandIndex, modelIndex, ramIndex, storageIndex, networkIndex].some((index) => index < 0)) {
+    throw new Error("قائمة الأسعار لا تحتوي على الأعمدة المطلوبة للموديلات المصرية.");
   }
 
   const unique = new Map();
   for (const [offset, values] of rows.slice(1).entries()) {
-    const id = String(values[idIndex] ?? "").trim();
-    const name = String(values[nameIndex] ?? "").trim();
-    const price = Number(String(values[priceIndex] ?? "").replaceAll(",", ""));
-    if (!id || !name || !Number.isFinite(price) || price <= 0) {
+    const id = String(values[sourceIdIndex] ?? "").trim();
+    const brand = String(values[brandIndex] ?? "").trim();
+    const model = String(values[modelIndex] ?? "").trim();
+    const name = egyptCatalog
+      ? [brand, model, `${String(values[ramIndex] ?? "").trim()}GB RAM`, `${String(values[storageIndex] ?? "").trim()}GB`, String(values[networkIndex] ?? "").trim()].filter((part) => part && part !== "GB RAM" && part !== "GB").join(" ")
+      : String(values[sourceNameIndex] ?? "").trim();
+    const rawPrice = Number(String(values[costIndex] ?? "").replaceAll(",", ""));
+    const margin = egyptCatalog ? Number(String(values[marginIndex] ?? "").replaceAll(",", "")) : 0;
+    const price = egyptCatalog ? Math.round(rawPrice * (1 + margin / 100)) : rawPrice;
+    if (!id || !name || !Number.isFinite(price) || price <= 0 || !Number.isFinite(margin) || margin < 0 || margin > 200) {
       throw new Error(`بيانات غير صالحة في صف CSV رقم ${offset + 2}.`);
     }
     unique.set(id, { id, name, price: Math.round(price), category: productCategory(name) });
