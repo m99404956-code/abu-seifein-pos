@@ -36,6 +36,7 @@ const state = {
   customerName: "",
   customerPhone: "",
   paymentMethod: "نقدًا",
+  amountPaid: null,
   marginPercent: 0,
   depositPercent: 15,
   deliveryFee: 0,
@@ -113,6 +114,7 @@ async function openApp(user) {
   state.marginPercent = state.settings.marginPercent;
   state.depositPercent = state.settings.depositPercent;
   state.deliveryFee = 0;
+  state.amountPaid = null;
   $("#auth-screen").classList.add("hidden");
   $("#app-shell").classList.remove("hidden");
   $("#current-user").textContent = `${user.displayName} · ${user.username}`;
@@ -205,10 +207,14 @@ async function renderSale(content) {
         <label class="payment-label">طريقة الدفع
           <select id="payment-method"><option ${state.paymentMethod === "نقدًا" ? "selected" : ""}>نقدًا</option><option ${state.paymentMethod === "اتصالات كاش" ? "selected" : ""}>اتصالات كاش</option></select>
         </label>
+        <label class="payment-label">المبلغ المدفوع فعليًا
+          <input id="amount-paid" type="number" min="0" max="${totals.total}" step="1" value="${totals.amountPaid}">
+        </label>
         <div class="total-card">
           <div><span>الإجمالي</span><strong>${formatMoney(totals.total)}</strong></div>
           ${totals.deliveryFee ? `<div><span>مصاريف التوصيل</span><b>${formatMoney(totals.deliveryFee)}</b></div>` : ""}
           <div><span>العربون</span><b>${formatMoney(totals.deposit)}</b></div>
+          <div><span>المدفوع الآن</span><b>${formatMoney(totals.amountPaid)} · ${escapeHtml(state.paymentMethod)}</b></div>
           <div><span>الباقي</span><b>${formatMoney(totals.remaining)}</b></div>
         </div>
         <button id="complete-sale" class="button primary full" ${state.cart.length ? "" : "disabled"}>تأكيد البيع وإنشاء الفاتورة <span>←</span></button>
@@ -240,10 +246,12 @@ async function renderSale(content) {
   });
   $("#payment-method").addEventListener("change", (event) => {
     state.paymentMethod = event.target.value;
+    renderSale(content);
   });
   $("#sale-margin").addEventListener("change", updateSaleRates);
   $("#sale-deposit").addEventListener("change", updateSaleRates);
   $("#delivery-fee").addEventListener("change", updateDeliveryFee);
+  $("#amount-paid").addEventListener("change", updateAmountPaid);
   $("#complete-sale").addEventListener("click", completeSale);
   $("#cart-items").addEventListener("click", removeCartItem);
 }
@@ -277,12 +285,13 @@ function getCartTotals() {
   const lines = state.cart.map((item) => calculatePrice(item.basePrice, state.marginPercent, state.depositPercent));
   const subtotal = lines.reduce((sum, line) => sum + line.price, 0);
   const deposit = lines.reduce((sum, line) => sum + line.deposit, 0);
-  return calculateInvoiceTotals(subtotal, deposit, state.deliveryFee);
+  return calculateInvoiceTotals(subtotal, deposit, state.deliveryFee, state.amountPaid ?? deposit);
 }
 
 async function addToCart(productId) {
   const product = await db.products.get(productId);
   if (!product) return showToast("الموديل غير موجود في قائمة الأسعار.", "error");
+  state.amountPaid = null;
   state.cart.push({
     cartId: crypto.randomUUID(),
     productId: product.id,
@@ -312,6 +321,7 @@ async function updateSaleRates() {
   }
   state.marginPercent = margin;
   state.depositPercent = deposit;
+  state.amountPaid = null;
   await renderSale($("#main-content"));
 }
 
@@ -322,6 +332,19 @@ async function updateDeliveryFee() {
     return;
   }
   state.deliveryFee = Math.round(fee);
+  state.amountPaid = null;
+  await renderSale($("#main-content"));
+}
+
+async function updateAmountPaid() {
+  const amountPaid = Number($("#amount-paid").value);
+  const totals = getCartTotals();
+  if (!Number.isFinite(amountPaid) || amountPaid < 0 || amountPaid > totals.total) {
+    showToast("المبلغ المدفوع يجب أن يكون بين صفر وإجمالي الفاتورة.", "error");
+    $("#amount-paid").value = totals.amountPaid;
+    return;
+  }
+  state.amountPaid = Math.round(amountPaid);
   await renderSale($("#main-content"));
 }
 
@@ -353,6 +376,9 @@ async function completeSale() {
     marginPercent: state.marginPercent,
     depositPercent: state.depositPercent,
     deliveryFee: totals.deliveryFee,
+    amountPaid: totals.amountPaid,
+    cashPaid: state.paymentMethod === "نقدًا" ? totals.amountPaid : 0,
+    etisalatCashPaid: state.paymentMethod === "اتصالات كاش" ? totals.amountPaid : 0,
     total: totals.total,
     deposit: totals.deposit,
     remaining: totals.remaining,
@@ -369,6 +395,7 @@ async function completeSale() {
   state.customerName = "";
   state.customerPhone = "";
   state.paymentMethod = "نقدًا";
+  state.amountPaid = null;
   state.marginPercent = state.settings.marginPercent;
   state.depositPercent = state.settings.depositPercent;
   state.deliveryFee = 0;
@@ -381,6 +408,7 @@ function removeCartItem(event) {
   const id = event.target.closest("[data-remove-item]")?.dataset.removeItem;
   if (!id) return;
   state.cart = state.cart.filter((item) => item.cartId !== id);
+  state.amountPaid = null;
   renderSale($("#main-content"));
 }
 
@@ -662,7 +690,16 @@ function statusClass(status) {
   return "preparing";
 }
 
+function getInvoicePaymentAmounts(invoice) {
+  const amountPaid = Number(invoice.amountPaid ?? invoice.deposit ?? 0);
+  return {
+    cash: Number(invoice.cashPaid ?? (invoice.paymentMethod === "نقدًا" ? amountPaid : 0)),
+    etisalatCash: Number(invoice.etisalatCashPaid ?? (invoice.paymentMethod === "اتصالات كاش" ? amountPaid : 0)),
+  };
+}
+
 function invoiceText(invoice) {
+  const payments = getInvoicePaymentAmounts(invoice);
   const lines = [
     "أبو سيفين فون",
     `فاتورة رقم: ${invoice.invoiceNumber}`,
@@ -677,9 +714,14 @@ function invoiceText(invoice) {
     "",
     `الإجمالي: ${formatMoney(invoice.total)}`,
     `مصاريف التوصيل: ${formatMoney(invoice.deliveryFee || 0)}`,
-    `العربون: ${formatMoney(invoice.deposit)}`,
+    `العربون المحسوب: ${formatMoney(invoice.deposit)}`,
+    `المبلغ المدفوع نقدًا: ${formatMoney(payments.cash)}`,
+    `المبلغ المدفوع اتصالات كاش: ${formatMoney(payments.etisalatCash)}`,
+    `إجمالي المدفوع: ${formatMoney(invoice.amountPaid ?? invoice.deposit ?? 0)}`,
     `الباقي: ${formatMoney(invoice.remaining)}`,
-    `الدفع: ${invoice.paymentMethod}`,
+    `طريقة الدفع: ${invoice.paymentMethod}`,
+    "",
+    "الضمان: شهر ضد عيوب الصناعة فقط.",
   ];
   return lines.join("\n");
 }
@@ -687,6 +729,7 @@ function invoiceText(invoice) {
 function showInvoice(invoice) {
   const dialog = $("#invoice-dialog");
   const details = $("#invoice-dialog-content");
+  const payments = getInvoicePaymentAmounts(invoice);
   details.innerHTML = `<article class="print-invoice">
     <div class="invoice-top"><img src="${logoUrl}" alt="شعار أبو سيفين فون"><div><p class="eyebrow">فاتورة بيع</p><h2>أبو سيفين فون</h2><small>رقم الفاتورة: ${escapeHtml(invoice.invoiceNumber)}</small><small>${formatDate(invoice.createdAt)}</small></div></div>
     <div class="invoice-customer"><div><small>اسم العميل</small><strong>${escapeHtml(invoice.customerName)}</strong></div><div><small>واتساب</small><strong>${escapeHtml(invoice.customerPhone)}</strong></div><div><small>الكاشير</small><strong>${escapeHtml(invoice.cashierName)}</strong></div></div>
@@ -696,8 +739,10 @@ function showInvoice(invoice) {
       <small>IMEI: ${escapeHtml(item.imei || "غير مسجل")}</small>
       ${normalizeText(item.name).includes("iphone") ? `<small>البطارية: ${escapeHtml(item.battery || "—")}% · حالة الضريبة: ${escapeHtml(item.taxStatus)}</small>` : ""}
     </section>`).join("")}</div>
-    <div class="invoice-totals"><div><span>الإجمالي</span><strong>${formatMoney(invoice.total)}</strong></div><div><span>مصاريف التوصيل</span><strong>${formatMoney(invoice.deliveryFee || 0)}</strong></div><div><span>العربون (${escapeHtml(invoice.depositPercent)}%)</span><strong>${formatMoney(invoice.deposit)}</strong></div><div><span>الباقي</span><strong>${formatMoney(invoice.remaining)}</strong></div></div>
-    <div class="invoice-foot">طريقة الدفع: ${escapeHtml(invoice.paymentMethod)} · حالة الطلب: ${escapeHtml(invoice.status)}<br>شكرًا لاختياركم أبو سيفين فون</div>
+    <div class="invoice-totals"><div><span>الإجمالي</span><strong>${formatMoney(invoice.total)}</strong></div><div><span>مصاريف التوصيل</span><strong>${formatMoney(invoice.deliveryFee || 0)}</strong></div><div><span>العربون المحسوب (${escapeHtml(invoice.depositPercent)}%)</span><strong>${formatMoney(invoice.deposit)}</strong></div><div><span>المدفوع نقدًا</span><strong>${formatMoney(payments.cash)}</strong></div><div><span>المدفوع اتصالات كاش</span><strong>${formatMoney(payments.etisalatCash)}</strong></div><div><span>إجمالي المدفوع</span><strong>${formatMoney(invoice.amountPaid ?? invoice.deposit ?? 0)}</strong></div><div><span>الباقي</span><strong>${formatMoney(invoice.remaining)}</strong></div></div>
+    <div class="invoice-payment-method">طريقة الدفع المسجلة: <strong>${escapeHtml(invoice.paymentMethod)}</strong></div>
+    <div class="invoice-warranty"><strong>ضمان شهر</strong><span>ضد عيوب الصناعة فقط</span></div>
+    <div class="invoice-foot">حالة الطلب: ${escapeHtml(invoice.status)}<br>شكرًا لاختياركم أبو سيفين فون</div>
   </article>
   <div class="dialog-actions no-print">
     <button id="whatsapp-customer" class="button secondary">إرسال للعميل واتساب</button>
@@ -792,6 +837,7 @@ $("#logout-button").addEventListener("click", () => {
   state.cart = [];
   state.customerName = "";
   state.customerPhone = "";
+  state.amountPaid = null;
   focusAuth();
   beginAuth();
 });

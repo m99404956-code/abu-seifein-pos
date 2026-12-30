@@ -39,8 +39,18 @@ test("adds delivery fee to invoice total and remaining balance", () => {
     deliveryFee: 150,
     total: 11150,
     deposit: 1650,
+    amountPaid: 1650,
     remaining: 9500,
   });
+  assert.deepEqual(calculateInvoiceTotals(11000, 1650, 150, 4000), {
+    subtotal: 11000,
+    deliveryFee: 150,
+    total: 11150,
+    deposit: 1650,
+    amountPaid: 4000,
+    remaining: 7150,
+  });
+  assert.throws(() => calculateInvoiceTotals(11000, 1650, 150, 12000), /يتجاوز إجمالي الفاتورة/);
 });
 
 test("matches Arabic brand search against English catalog names", () => {

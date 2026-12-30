@@ -218,6 +218,9 @@ td small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px
 .invoice-totals { display: grid; gap: 8px; padding: 13px; background: #f7f0e2; border-radius: 11px; }
 .invoice-totals div { display: flex; justify-content: space-between; font-size: 12px; }
 .invoice-totals div:first-child strong { font-size: 18px; }
+.invoice-payment-method { margin-top: 11px; padding: 10px 12px; color: #49433a; background: #faf8f2; border: 1px solid #eee5d3; border-radius: 9px; font-size: 11px; }
+.invoice-warranty { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 12px 14px; color: #624b22; background: #fff8e8; border: 1px solid #e5d2a4; border-radius: 10px; font-size: 12px; }
+.invoice-warranty strong { font-weight: 900; }
 .invoice-foot { padding: 14px 0 4px; color: var(--muted); text-align: center; font-size: 10px; line-height: 1.8; }
 .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .toast { position: fixed; z-index: 30; right: 50%; bottom: 22px; max-width: min(90vw, 500px); padding: 12px 18px; color: white; background: var(--ink); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.2); opacity: 0; pointer-events: none; transform: translate(50%, 15px); transition: .22s; font-size: 12px; }

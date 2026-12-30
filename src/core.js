@@ -58,20 +58,23 @@ export function calculatePrice(basePrice, marginPercent, depositPercent) {
   return { price, margin: price - base, deposit, remaining: price - deposit };
 }
 
-export function calculateInvoiceTotals(subtotal, deposit, deliveryFee) {
-  const values = [subtotal, deposit, deliveryFee].map(Number);
+export function calculateInvoiceTotals(subtotal, deposit, deliveryFee, amountPaid = deposit) {
+  const values = [subtotal, deposit, deliveryFee, amountPaid].map(Number);
   if (!values.every(Number.isFinite) || values.some((value) => value < 0)) {
-    throw new RangeError("تحقق من إجمالي المنتجات والعربون ومصاريف التوصيل.");
+    throw new RangeError("تحقق من إجمالي المنتجات والعربون والتوصيل والمبلغ المدفوع.");
   }
   const fee = Math.round(values[2]);
   const total = Math.round(values[0]) + fee;
   const depositAmount = Math.round(values[1]);
+  const paidAmount = Math.round(values[3]);
+  if (paidAmount > total) throw new RangeError("المبلغ المدفوع لا يمكن أن يتجاوز إجمالي الفاتورة.");
   return {
     subtotal: Math.round(values[0]),
     deliveryFee: fee,
     total,
     deposit: depositAmount,
-    remaining: total - depositAmount,
+    amountPaid: paidAmount,
+    remaining: total - paidAmount,
   };
 }
 
