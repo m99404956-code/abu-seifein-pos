@@ -99,7 +99,8 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb
 .results-note { margin: 12px 0 0; color: var(--muted); font-size: 11px; }
 .cart-panel { position: sticky; top: 12px; border-top: 3px solid var(--gold); }
 .cart-count { padding: 6px 10px; color: #795e2f; background: #f7edda; border-radius: 99px; font-size: 10px; font-weight: 700; }
-.customer-fields, .order-options, .iphone-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.customer-fields, .iphone-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.order-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .customer-fields { margin-bottom: 13px; }
 .customer-fields label, .order-options label, .compact-field { font-size: 11px; }
 .customer-fields input, .order-options input, .compact-field input, .compact-field select { min-height: 39px; padding: 7px 9px; font-size: 12px; }
@@ -577,6 +578,7 @@ td { border-bottom-color: #eee9df; }
   .product-grid { gap: 7px; }
   .product-card { min-height: 130px; padding: 10px; }
   .customer-fields, .order-options, .iphone-fields { gap: 7px; }
+  .order-options { grid-template-columns: 1fr; }
   .invoice-dialog #invoice-dialog-content { padding: 16px; }
   .invoice-customer { grid-template-columns: 1fr 1fr; }
   .dialog-actions .button { flex: 1 1 42%; }

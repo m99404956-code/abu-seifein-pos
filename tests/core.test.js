@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   calculatePrice,
+  calculateInvoiceTotals,
   parseCsv,
   productCategory,
   productMatches,
@@ -29,6 +30,16 @@ test("calculates editable margin and deposit on the adjusted sale price", () => 
     margin: 1000,
     deposit: 1650,
     remaining: 9350,
+  });
+});
+
+test("adds delivery fee to invoice total and remaining balance", () => {
+  assert.deepEqual(calculateInvoiceTotals(11000, 1650, 150), {
+    subtotal: 11000,
+    deliveryFee: 150,
+    total: 11150,
+    deposit: 1650,
+    remaining: 9500,
   });
 });
 

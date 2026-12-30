@@ -58,6 +58,23 @@ export function calculatePrice(basePrice, marginPercent, depositPercent) {
   return { price, margin: price - base, deposit, remaining: price - deposit };
 }
 
+export function calculateInvoiceTotals(subtotal, deposit, deliveryFee) {
+  const values = [subtotal, deposit, deliveryFee].map(Number);
+  if (!values.every(Number.isFinite) || values.some((value) => value < 0)) {
+    throw new RangeError("تحقق من إجمالي المنتجات والعربون ومصاريف التوصيل.");
+  }
+  const fee = Math.round(values[2]);
+  const total = Math.round(values[0]) + fee;
+  const depositAmount = Math.round(values[1]);
+  return {
+    subtotal: Math.round(values[0]),
+    deliveryFee: fee,
+    total,
+    deposit: depositAmount,
+    remaining: total - depositAmount,
+  };
+}
+
 export function parseCsv(text) {
   const rows = [];
   let row = [];

@@ -3,6 +3,7 @@ import logoUrl from "./assets/logo.png";
 import { parsePriceFile } from "./catalog.js";
 import {
   calculatePrice,
+  calculateInvoiceTotals,
   escapeHtml,
   formatMoney,
   normalizeText,
@@ -37,6 +38,7 @@ const state = {
   paymentMethod: "نقدًا",
   marginPercent: 0,
   depositPercent: 15,
+  deliveryFee: 0,
   settings: { ownerWhatsapp: "", marginPercent: 0, depositPercent: 15 },
   installPrompt: null,
   toastTimer: null,
@@ -108,6 +110,7 @@ async function openApp(user) {
   state.settings.depositPercent = Number(await getSetting("depositPercent", 15));
   state.marginPercent = state.settings.marginPercent;
   state.depositPercent = state.settings.depositPercent;
+  state.deliveryFee = 0;
   $("#auth-screen").classList.add("hidden");
   $("#app-shell").classList.remove("hidden");
   $("#current-user").textContent = `${user.displayName} · ${user.username}`;
@@ -168,6 +171,7 @@ function renderProductGrid(products) {
 async function renderSale(content) {
   const products = await db.products.orderBy("name").toArray();
   const categories = getBrandCategories(products);
+  const canEditSaleTerms = hasFullAccess();
   const categoryBar = categories.map((category) => `
     <button class="category-chip ${state.category === category ? "selected" : ""}" data-category="${escapeHtml(category)}">${escapeHtml(category)}</button>
   `).join("");
@@ -192,14 +196,16 @@ async function renderSale(content) {
         </div>
         <div class="cart-items" id="cart-items">${renderCartItems()}</div>
         <div class="order-options">
-          <label>هامش الربح %<input id="sale-margin" type="number" min="0" max="200" step="0.5" value="${state.marginPercent}"></label>
-          <label>العربون %<input id="sale-deposit" type="number" min="0" max="100" step="1" value="${state.depositPercent}"></label>
+          <label>هامش الربح %<input id="sale-margin" type="number" min="0" max="200" step="0.5" value="${state.marginPercent}" ${canEditSaleTerms ? "" : "disabled"}></label>
+          <label>العربون %<input id="sale-deposit" type="number" min="0" max="100" step="1" value="${state.depositPercent}" ${canEditSaleTerms ? "" : "disabled"}></label>
+          <label>مصاريف التوصيل<input id="delivery-fee" type="number" min="0" step="1" value="${state.deliveryFee}" ${canEditSaleTerms ? "" : "disabled"}></label>
         </div>
         <label class="payment-label">طريقة الدفع
           <select id="payment-method"><option ${state.paymentMethod === "نقدًا" ? "selected" : ""}>نقدًا</option><option ${state.paymentMethod === "اتصالات كاش" ? "selected" : ""}>اتصالات كاش</option></select>
         </label>
         <div class="total-card">
           <div><span>الإجمالي</span><strong>${formatMoney(totals.total)}</strong></div>
+          ${totals.deliveryFee ? `<div><span>مصاريف التوصيل</span><b>${formatMoney(totals.deliveryFee)}</b></div>` : ""}
           <div><span>العربون</span><b>${formatMoney(totals.deposit)}</b></div>
           <div><span>الباقي</span><b>${formatMoney(totals.remaining)}</b></div>
         </div>
@@ -235,6 +241,7 @@ async function renderSale(content) {
   });
   $("#sale-margin").addEventListener("change", updateSaleRates);
   $("#sale-deposit").addEventListener("change", updateSaleRates);
+  $("#delivery-fee").addEventListener("change", updateDeliveryFee);
   $("#complete-sale").addEventListener("click", completeSale);
   $("#cart-items").addEventListener("click", removeCartItem);
 }
@@ -266,11 +273,9 @@ function renderCartItems() {
 
 function getCartTotals() {
   const lines = state.cart.map((item) => calculatePrice(item.basePrice, state.marginPercent, state.depositPercent));
-  return {
-    total: lines.reduce((sum, line) => sum + line.price, 0),
-    deposit: lines.reduce((sum, line) => sum + line.deposit, 0),
-    remaining: lines.reduce((sum, line) => sum + line.remaining, 0),
-  };
+  const subtotal = lines.reduce((sum, line) => sum + line.price, 0);
+  const deposit = lines.reduce((sum, line) => sum + line.deposit, 0);
+  return calculateInvoiceTotals(subtotal, deposit, state.deliveryFee);
 }
 
 async function addToCart(productId) {
@@ -308,6 +313,16 @@ async function updateSaleRates() {
   await renderSale($("#main-content"));
 }
 
+async function updateDeliveryFee() {
+  const fee = Number($("#delivery-fee").value);
+  if (!Number.isFinite(fee) || fee < 0) {
+    showToast("مصاريف التوصيل يجب أن تكون صفرًا أو مبلغًا موجبًا.", "error");
+    return;
+  }
+  state.deliveryFee = Math.round(fee);
+  await renderSale($("#main-content"));
+}
+
 async function completeSale() {
   if (!state.cart.length) return showToast("أضف جهازًا واحدًا على الأقل.", "error");
   const customerName = $("#customer-name").value.trim();
@@ -335,6 +350,7 @@ async function completeSale() {
     paymentMethod: state.paymentMethod,
     marginPercent: state.marginPercent,
     depositPercent: state.depositPercent,
+    deliveryFee: totals.deliveryFee,
     total: totals.total,
     deposit: totals.deposit,
     remaining: totals.remaining,
@@ -353,6 +369,7 @@ async function completeSale() {
   state.paymentMethod = "نقدًا";
   state.marginPercent = state.settings.marginPercent;
   state.depositPercent = state.settings.depositPercent;
+  state.deliveryFee = 0;
   await renderSale($("#main-content"));
   showInvoice(invoice);
   showToast("تم حفظ البيع والفاتورة على الجهاز.");
@@ -657,6 +674,7 @@ function invoiceText(invoice) {
     ].join("\n")),
     "",
     `الإجمالي: ${formatMoney(invoice.total)}`,
+    `مصاريف التوصيل: ${formatMoney(invoice.deliveryFee || 0)}`,
     `العربون: ${formatMoney(invoice.deposit)}`,
     `الباقي: ${formatMoney(invoice.remaining)}`,
     `الدفع: ${invoice.paymentMethod}`,
@@ -676,7 +694,7 @@ function showInvoice(invoice) {
       <small>IMEI: ${escapeHtml(item.imei || "غير مسجل")}</small>
       ${normalizeText(item.name).includes("iphone") ? `<small>البطارية: ${escapeHtml(item.battery || "—")}% · حالة الضريبة: ${escapeHtml(item.taxStatus)}</small>` : ""}
     </section>`).join("")}</div>
-    <div class="invoice-totals"><div><span>الإجمالي</span><strong>${formatMoney(invoice.total)}</strong></div><div><span>العربون (${escapeHtml(invoice.depositPercent)}%)</span><strong>${formatMoney(invoice.deposit)}</strong></div><div><span>الباقي</span><strong>${formatMoney(invoice.remaining)}</strong></div></div>
+    <div class="invoice-totals"><div><span>الإجمالي</span><strong>${formatMoney(invoice.total)}</strong></div><div><span>مصاريف التوصيل</span><strong>${formatMoney(invoice.deliveryFee || 0)}</strong></div><div><span>العربون (${escapeHtml(invoice.depositPercent)}%)</span><strong>${formatMoney(invoice.deposit)}</strong></div><div><span>الباقي</span><strong>${formatMoney(invoice.remaining)}</strong></div></div>
     <div class="invoice-foot">طريقة الدفع: ${escapeHtml(invoice.paymentMethod)} · حالة الطلب: ${escapeHtml(invoice.status)}<br>شكرًا لاختياركم أبو سيفين فون</div>
   </article>
   <div class="dialog-actions no-print">
