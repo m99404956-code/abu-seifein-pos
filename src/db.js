@@ -48,10 +48,10 @@ export async function ensureInitialUsers(credentials) {
   }));
   await db.transaction("rw", db.users, db.settings, async () => {
     const marker = await db.settings.get("initialAccountRevision");
-    if (marker?.value === 2) return;
+    if (marker?.value === 3) return;
     await db.users.clear();
     await db.users.bulkAdd(users);
-    await db.settings.put({ key: "initialAccountRevision", value: 2 });
+    await db.settings.put({ key: "initialAccountRevision", value: 3 });
   });
 }
 
@@ -69,7 +69,13 @@ export async function verifyUser(username, password) {
 export async function saveProducts(products) {
   if (!products.length) throw new Error("لم يتم العثور على منتجات صالحة.");
   await db.transaction("rw", db.products, async () => {
-    await db.products.bulkPut(products);
+    for (const product of products) {
+      const existing = await db.products.get(product.id);
+      await db.products.put({
+        ...product,
+        image: existing?.image || product.image || "",
+      });
+    }
   });
   return products.length;
 }

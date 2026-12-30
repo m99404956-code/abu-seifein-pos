@@ -41,6 +41,10 @@ const state = {
   installPrompt: null,
   toastTimer: null,
 };
+
+function hasFullAccess(user = state.user) {
+  return user?.role === "owner" || user?.role === "manager";
+}
 const sections = {
   sell: "البيع",
   invoices: "الفواتير",
@@ -78,6 +82,7 @@ function focusAuth() {
 async function beginAuth() {
   await ensureInitialUsers([
     { username: "owner", displayName: "المالك", role: "owner", password: "01133832906" },
+    { username: "owner-cashier", displayName: "كاشير المالك", role: "manager", password: "01133832906" },
     { username: "cashier1", displayName: "كاشير 1", role: "cashier", password: "111" },
     { username: "cashier2", displayName: "كاشير 2", role: "cashier", password: "222" },
   ]);
@@ -107,7 +112,7 @@ async function openApp(user) {
   $("#app-shell").classList.remove("hidden");
   $("#current-user").textContent = `${user.displayName} · ${user.username}`;
   $$(".owner-only").forEach((button) => {
-    button.classList.toggle("hidden", user.role !== "owner");
+    button.classList.toggle("hidden", !hasFullAccess(user));
   });
   state.view = "sell";
   renderNavigation();
@@ -150,6 +155,9 @@ function renderProductGrid(products) {
   }
   return `<div class="product-grid">${visible.map((product) => `
     <button class="product-card" data-add-product="${escapeHtml(product.id)}">
+      <span class="product-photo">${product.image
+        ? `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" loading="lazy">`
+        : `<span aria-hidden="true">▯</span>`}</span>
       <span class="product-category">${escapeHtml(product.category || "موبايلات")}</span>
       <strong>${escapeHtml(product.name)}</strong>
       <span class="product-price">${formatMoney(product.price)}</span>
@@ -359,7 +367,7 @@ function removeCartItem(event) {
 
 async function getVisibleInvoices() {
   const invoices = await db.invoices.orderBy("createdAt").reverse().toArray();
-  return state.user.role === "owner"
+  return hasFullAccess()
     ? invoices
     : invoices.filter((invoice) => invoice.cashier === state.user.username);
 }
@@ -478,6 +486,22 @@ async function renderSettings(content) {
         <p id="catalog-count" class="catalog-count"></p>
       </section>
       <section class="panel settings-card">
+        <div class="panel-title"><div><h2>صور الموديلات</h2><p class="muted">اختر الموديل وارفع صورته؛ تُحفظ على هذا الجهاز أوفلاين.</p></div><span class="settings-icon">▧</span></div>
+        <label>البحث عن موديل
+          <input id="product-image-search" type="search" placeholder="اسم الموديل أو رقم السعة">
+        </label>
+        <label>الموديل
+          <select id="product-image-select"></select>
+        </label>
+        <div class="product-image-manager">
+          <div id="product-image-preview" class="product-image-preview"><span>لا توجد صورة</span></div>
+          <label class="button secondary file-button">اختيار صورة
+            <input id="product-image-file" type="file" accept="image/png,image/jpeg,image/webp">
+          </label>
+          <button id="remove-product-image" class="button danger-outline" type="button">حذف الصورة</button>
+        </div>
+      </section>
+      <section class="panel settings-card">
         <div class="panel-title"><div><h2>خصوصية وحفظ البيانات</h2><p class="muted">المبيعات وبيانات العملاء لا تُرسل إلى خادم.</p></div><span class="settings-icon">◈</span></div>
         <ul class="privacy-list"><li>الفواتير والأسعار والحسابات محفوظة في قاعدة بيانات المتصفح على هذا الجهاز.</li><li>يمكن تشغيل البرنامج دون إنترنت بعد فتحه مرة واحدة.</li><li>إرسال واتساب يحتاج اتصالًا بالإنترنت.</li></ul>
       </section>
@@ -486,6 +510,7 @@ async function renderSettings(content) {
   $("#settings-form").addEventListener("submit", saveSettingsForm);
   $("#price-file").addEventListener("change", importCatalog);
   $("#catalog-count").textContent = `عدد الموديلات المسجلة: ${await db.products.count()}`;
+  await setupProductImages();
 }
 
 async function saveSettingsForm(event) {
@@ -517,6 +542,93 @@ async function importCatalog(event) {
     showToast(error.message || "تعذر استيراد قائمة الأسعار.", "error");
   } finally {
     event.target.value = "";
+  }
+}
+
+async function setupProductImages() {
+  const products = await db.products.orderBy("name").toArray();
+  const select = $("#product-image-select");
+  const search = $("#product-image-search");
+
+  function refreshOptions(query = "") {
+    const normalized = normalizeText(query);
+    const visible = products
+      .filter((product) => !normalized || productMatches(product, query))
+      .slice(0, 250);
+    select.innerHTML = visible.length
+      ? visible.map((product) => `<option value="${escapeHtml(product.id)}">${escapeHtml(product.name)}</option>`).join("")
+      : `<option value="">لا توجد موديلات مطابقة</option>`;
+    previewSelectedImage();
+  }
+
+  async function previewSelectedImage() {
+    const productId = select.value;
+    const preview = $("#product-image-preview");
+    const removeButton = $("#remove-product-image");
+    const product = productId ? await db.products.get(productId) : null;
+    if (product?.image) {
+      preview.innerHTML = `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}">`;
+      removeButton.disabled = false;
+    } else {
+      preview.innerHTML = `<span>لا توجد صورة</span>`;
+      removeButton.disabled = true;
+    }
+  }
+
+  search.addEventListener("input", () => refreshOptions(search.value));
+  select.addEventListener("change", previewSelectedImage);
+  $("#product-image-file").addEventListener("change", async (event) => {
+    const file = event.target.files?.[0];
+    const productId = select.value;
+    if (!file || !productId) return;
+    try {
+      const image = await resizeProductImage(file);
+      await db.products.update(productId, { image });
+      await previewSelectedImage();
+      showToast("تم حفظ صورة الموديل على الجهاز.");
+      await renderView();
+    } catch (error) {
+      showToast(error.message || "تعذر حفظ صورة الموديل.", "error");
+    } finally {
+      event.target.value = "";
+    }
+  });
+  $("#remove-product-image").addEventListener("click", async () => {
+    const productId = select.value;
+    if (!productId) return;
+    await db.products.update(productId, { image: "" });
+    await previewSelectedImage();
+    showToast("تم حذف صورة الموديل.");
+    await renderView();
+  });
+
+  refreshOptions();
+}
+
+async function resizeProductImage(file) {
+  if (!file.type.startsWith("image/")) throw new Error("اختر ملف صورة صحيحًا.");
+  if (file.size > 12 * 1024 * 1024) throw new Error("حجم الصورة يجب ألا يتجاوز 12 ميجابايت.");
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxSide = 720;
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return canvas.toDataURL("image/jpeg", 0.82);
+  } catch {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("تعذر قراءة صورة الموديل."));
+      reader.readAsDataURL(file);
+    });
   }
 }
 
@@ -569,9 +681,9 @@ function showInvoice(invoice) {
   </article>
   <div class="dialog-actions no-print">
     <button id="whatsapp-customer" class="button secondary">إرسال للعميل واتساب</button>
-    ${state.user.role === "owner" ? `<button id="whatsapp-owner" class="button secondary">إرسال نسخة للمالك</button>` : ""}
+    ${hasFullAccess() ? `<button id="whatsapp-owner" class="button secondary">إرسال نسخة للمالك</button>` : ""}
     <button id="print-invoice" class="button primary">طباعة / حفظ PDF</button>
-    ${state.user.role === "owner" ? `<button id="cancel-order" class="button danger-outline" ${invoice.status === "ملغي" ? "disabled" : ""}>إلغاء الطلب</button>` : ""}
+    ${hasFullAccess() ? `<button id="cancel-order" class="button danger-outline" ${invoice.status === "ملغي" ? "disabled" : ""}>إلغاء الطلب</button>` : ""}
     <button id="close-invoice" class="button ghost">إغلاق</button>
   </div>`;
   if (!dialog.open) dialog.showModal();
@@ -590,7 +702,7 @@ function openWhatsApp(phone, invoice) {
 }
 
 async function cancelInvoice(invoice) {
-  if (state.user.role !== "owner") return showToast("إلغاء الطلب متاح للمالك فقط.", "error");
+  if (!hasFullAccess()) return showToast("لا تملك صلاحية إلغاء الطلب.", "error");
   const reason = prompt("اكتب سبب إلغاء الطلب:");
   if (!reason?.trim()) {
     if (reason !== null) showToast("يجب كتابة سبب الإلغاء.", "error");
@@ -613,13 +725,15 @@ $("#setup-form").addEventListener("submit", async (event) => {
     $("#setup-cashier1").value,
     $("#setup-cashier2").value,
   ];
-  if (new Set(passwords).size !== passwords.length) {
-    $("#setup-error").textContent = "استخدم كلمات مرور مختلفة لكل حساب.";
+  const ownerCashierPassword = $("#setup-owner-cashier").value;
+  if (!ownerCashierPassword) {
+    $("#setup-error").textContent = "أدخل كلمة مرور كاشير المالك.";
     return;
   }
   try {
     await createInitialUsers([
       { username: "owner", displayName: "المالك", role: "owner", password: passwords[0] },
+      { username: "owner-cashier", displayName: "كاشير المالك", role: "manager", password: ownerCashierPassword },
       { username: "cashier1", displayName: "كاشير 1", role: "cashier", password: passwords[1] },
       { username: "cashier2", displayName: "كاشير 2", role: "cashier", password: passwords[2] },
     ]);
