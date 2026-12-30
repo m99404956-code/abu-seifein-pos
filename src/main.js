@@ -39,7 +39,7 @@ const state = {
   marginPercent: 0,
   depositPercent: 15,
   deliveryFee: 0,
-  settings: { ownerWhatsapp: "", marginPercent: 0, depositPercent: 15 },
+  settings: { ownerWhatsapp: "", marginPercent: 10, depositPercent: 15 },
   installPrompt: null,
   toastTimer: null,
 };
@@ -108,7 +108,7 @@ async function loadBundledCatalog() {
 async function openApp(user) {
   state.user = user;
   state.settings.ownerWhatsapp = await getSetting("ownerWhatsapp", "");
-  state.settings.marginPercent = Number(await getSetting("marginPercent", 0));
+  state.settings.marginPercent = Number(await getSetting("marginPercent", 10));
   state.settings.depositPercent = Number(await getSetting("depositPercent", 15));
   state.marginPercent = state.settings.marginPercent;
   state.depositPercent = state.settings.depositPercent;
@@ -165,7 +165,7 @@ function renderProductGrid(products) {
         : `<span aria-hidden="true">▯</span>`}</span>
       <span class="product-category">${escapeHtml(product.category || "موبايلات")}</span>
       <strong>${escapeHtml(product.name)}</strong>
-      <span class="product-price">${formatMoney(product.price)}</span>
+      <span class="product-price">${formatMoney(calculatePrice(product.price, state.marginPercent, state.depositPercent).price)}</span>
       <span class="add-indicator">＋ أضف للسلة</span>
     </button>`).join("")}</div>${visible.length === 72 ? `<p class="results-note">أول 72 نتيجة — اكتب مزيدًا من اسم الموديل لتضييق البحث.</p>` : ""}`;
 }
@@ -480,7 +480,7 @@ async function renderCancellations(content) {
 async function renderSettings(content) {
   const values = await Promise.all([
     getSetting("ownerWhatsapp", ""),
-    getSetting("marginPercent", 0),
+    getSetting("marginPercent", 10),
     getSetting("depositPercent", 15),
   ]);
   content.innerHTML = `<section class="page-heading"><div><p class="eyebrow">إدارة البرنامج</p><h1>الإعدادات</h1><p class="muted">تُحفظ هذه الإعدادات على هذا الجهاز وتُستخدم كقيم افتراضية للبيع.</p></div></section>

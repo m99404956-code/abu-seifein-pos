@@ -138,7 +138,7 @@ export function parseCsv(text) {
       : String(values[sourceNameIndex] ?? "").trim();
     const rawPrice = Number(String(values[costIndex] ?? "").replaceAll(",", ""));
     const margin = egyptCatalog ? Number(String(values[marginIndex] ?? "").replaceAll(",", "")) : 0;
-    const price = egyptCatalog ? Math.round(rawPrice * (1 + margin / 100)) : rawPrice;
+    const price = rawPrice;
     if (!id || !name || !Number.isFinite(price) || price <= 0 || !Number.isFinite(margin) || margin < 0 || margin > 200) {
       throw new Error(`بيانات غير صالحة في صف CSV رقم ${offset + 2}.`);
     }
