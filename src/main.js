@@ -465,7 +465,7 @@ async function renderInvoices(content) {
 async function renderProducts(content) {
   if (!hasFullAccess()) return showRestricted(content);
   const products = await db.products.orderBy("name").toArray();
-  content.innerHTML = `<section class="page-heading"><div><p class="eyebrow">الكتالوج والمخزن</p><h1>المنتجات والمخزن</h1><p class="muted">${products.length} موديل مسجل على هذا الجهاز.</p></div><span class="count-chip">${products.length} موديل</span></section>
+  content.innerHTML = `<section class="page-heading"><div><p class="eyebrow">الكتالوج والمخزن</p><h1>المنتجات والمخزن</h1><p class="muted">${products.length} موديل مسجل · المخزون غير محدود ولا يُخصم عند البيع.</p></div><span class="count-chip">${products.length} موديل</span></section>
     <section class="panel list-panel">
       <label class="search-box"><span>⌕</span><input id="products-search" type="search" placeholder="ابحث باسم الموديل أو الفئة..."></label>
       <div id="products-list">${productRows(products)}</div>
@@ -479,8 +479,8 @@ async function renderProducts(content) {
 
 function productRows(products) {
   if (!products.length) return `<div class="empty-state"><strong>لا توجد منتجات مطابقة</strong></div>`;
-  return `<div class="table-wrap"><table><thead><tr><th>الموديل</th><th>الفئة</th><th>السعر الأساسي</th></tr></thead><tbody>
-    ${products.slice(0, 500).map((product) => `<tr><td><strong>${escapeHtml(product.name)}</strong></td><td>${escapeHtml(product.category || "أخرى")}</td><td>${formatMoney(product.price)}</td></tr>`).join("")}</tbody></table></div>`;
+  return `<div class="table-wrap"><table><thead><tr><th>الموديل</th><th>الفئة</th><th>السعر الأساسي</th><th>المخزون</th></tr></thead><tbody>
+    ${products.slice(0, 500).map((product) => `<tr><td><strong>${escapeHtml(product.name)}</strong></td><td>${escapeHtml(product.category || "أخرى")}</td><td>${formatMoney(product.price)}</td><td>غير محدود</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 async function renderCustomers(content) {
