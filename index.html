@@ -8,8 +8,8 @@
     <link rel="icon" href="./icons/icon-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>أبو سيفين فون | إدارة المبيعات</title>
-    <script type="module" crossorigin src="./assets/index-BJD2hvSs.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-FbX6IIiN.css">
+    <script type="module" crossorigin src="./assets/index-CLA_AGSd.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-aZRZQ4dL.css">
   <link rel="manifest" href="./manifest.webmanifest"></head>
   <body>
     <div id="auth-screen" class="auth-screen">
@@ -64,12 +64,13 @@
       </header>
 
       <nav id="main-nav" class="main-nav" aria-label="الأقسام">
-        <button class="nav-item active" data-view="sell"><span class="nav-icon">▣</span>البيع</button>
-        <button class="nav-item" data-view="invoices"><span class="nav-icon">▤</span>الفواتير</button>
-        <button class="nav-item owner-only" data-view="delivery"><span class="nav-icon">➜</span>التوصيل</button>
-        <button class="nav-item owner-only" data-view="inspection"><span class="nav-icon">✓</span>فحص قبل الشحن</button>
-        <button class="nav-item owner-only" data-view="cancellations"><span class="nav-icon">×</span>قسم الإلغاء</button>
-        <button class="nav-item owner-only" data-view="settings"><span class="nav-icon">⚙</span>الإعدادات</button>
+        <button class="nav-item active" data-view="sell"><span class="nav-icon">▣</span><span>نقطة البيع</span></button>
+        <button class="nav-item privileged-only" data-view="products"><span class="nav-icon">▦</span><span>المنتجات والمخزن</span></button>
+        <button class="nav-item" data-view="invoices"><span class="nav-icon">▤</span><span>الفواتير</span></button>
+        <button class="nav-item privileged-only" data-view="customers"><span class="nav-icon">♙</span><span>العملاء</span></button>
+        <button class="nav-item privileged-only" data-view="expenses"><span class="nav-icon">◫</span><span>المصاريف</span></button>
+        <button class="nav-item privileged-only" data-view="reports"><span class="nav-icon">▥</span><span>التقارير</span></button>
+        <button class="nav-item privileged-only" data-view="settings"><span class="nav-icon">⚙</span><span>الإعدادات</span></button>
       </nav>
 
       <main id="main-content" class="main-content"></main>
