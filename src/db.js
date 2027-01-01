@@ -48,10 +48,10 @@ export async function ensureInitialUsers(credentials) {
   }));
   await db.transaction("rw", db.users, db.settings, async () => {
     const marker = await db.settings.get("initialAccountRevision");
-    if (marker?.value === 3) return;
+    if (marker?.value === 4) return;
     await db.users.clear();
     await db.users.bulkAdd(users);
-    await db.settings.put({ key: "initialAccountRevision", value: 3 });
+    await db.settings.put({ key: "initialAccountRevision", value: 4 });
   });
 }
 

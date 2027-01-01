@@ -48,6 +48,13 @@ const state = {
 function hasFullAccess(user = state.user) {
   return user?.role === "owner" || user?.role === "manager";
 }
+function isRestrictedCashier(user = state.user) {
+  return user?.role === "cashier" && (user.username === "cashier1" || user.username === "cashier2");
+}
+function canAccessView(view) {
+  if (!hasFullAccess() && isRestrictedCashier()) return view === "sell" || view === "invoices";
+  return true;
+}
 const sections = {
   sell: "البيع",
   invoices: "الفواتير",
@@ -121,6 +128,9 @@ async function openApp(user) {
   $$(".owner-only").forEach((button) => {
     button.classList.toggle("hidden", !hasFullAccess(user));
   });
+  $$(".privileged-only").forEach((button) => {
+    button.classList.toggle("hidden", !hasFullAccess(user));
+  });
   state.view = "sell";
   renderNavigation();
   try {
@@ -138,9 +148,16 @@ function renderNavigation() {
 }
 
 async function renderView() {
+  if (!canAccessView(state.view)) {
+    state.view = "sell";
+  }
   const content = $("#main-content");
   if (state.view === "sell") return renderSale(content);
   if (state.view === "invoices") return renderInvoices(content);
+  if (state.view === "products") return renderProducts(content);
+  if (state.view === "customers") return renderCustomers(content);
+  if (state.view === "expenses") return renderExpenses(content);
+  if (state.view === "reports") return renderReports(content);
   if (state.view === "delivery") return renderDelivery(content);
   if (state.view === "inspection") return renderInspection(content);
   if (state.view === "cancellations") return renderCancellations(content);
@@ -199,11 +216,11 @@ async function renderSale(content) {
           <label>رقم واتساب<input id="customer-phone" inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="tel" value="${escapeHtml(state.customerPhone)}"></label>
         </div>
         <div class="cart-items" id="cart-items">${renderCartItems()}</div>
-        <div class="order-options">
+        ${hasFullAccess() ? `<div class="order-options">
           <label>هامش الربح %<input id="sale-margin" type="number" min="0" max="200" step="0.5" value="${state.marginPercent}" ${canEditSaleTerms ? "" : "disabled"}></label>
           <label>العربون %<input id="sale-deposit" type="number" min="0" max="100" step="1" value="${state.depositPercent}" ${canEditSaleTerms ? "" : "disabled"}></label>
           <label>مصاريف التوصيل<input id="delivery-fee" type="number" min="0" step="1" value="${state.deliveryFee}" ${canEditSaleTerms ? "" : "disabled"}></label>
-        </div>
+        </div>` : ""}
         <label class="payment-label">طريقة الدفع
           <select id="payment-method"><option ${state.paymentMethod === "نقدًا" ? "selected" : ""}>نقدًا</option><option ${state.paymentMethod === "اتصالات كاش" ? "selected" : ""}>اتصالات كاش</option></select>
         </label>
@@ -443,6 +460,70 @@ async function renderInvoices(content) {
     bindInvoiceButtons($("#invoice-list"));
   });
   bindInvoiceButtons(content);
+}
+
+async function renderProducts(content) {
+  if (!hasFullAccess()) return showRestricted(content);
+  const products = await db.products.orderBy("name").toArray();
+  content.innerHTML = `<section class="page-heading"><div><p class="eyebrow">الكتالوج والمخزن</p><h1>المنتجات والمخزن</h1><p class="muted">${products.length} موديل مسجل على هذا الجهاز.</p></div><span class="count-chip">${products.length} موديل</span></section>
+    <section class="panel list-panel">
+      <label class="search-box"><span>⌕</span><input id="products-search" type="search" placeholder="ابحث باسم الموديل أو الفئة..."></label>
+      <div id="products-list">${productRows(products)}</div>
+    </section>`;
+  $("#products-search").addEventListener("input", (event) => {
+    const query = normalizeText(event.target.value);
+    const filtered = products.filter((product) => normalizeText(`${product.name} ${product.category}`).includes(query));
+    $("#products-list").innerHTML = productRows(filtered);
+  });
+}
+
+function productRows(products) {
+  if (!products.length) return `<div class="empty-state"><strong>لا توجد منتجات مطابقة</strong></div>`;
+  return `<div class="table-wrap"><table><thead><tr><th>الموديل</th><th>الفئة</th><th>السعر الأساسي</th></tr></thead><tbody>
+    ${products.slice(0, 500).map((product) => `<tr><td><strong>${escapeHtml(product.name)}</strong></td><td>${escapeHtml(product.category || "أخرى")}</td><td>${formatMoney(product.price)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+async function renderCustomers(content) {
+  if (!hasFullAccess()) return showRestricted(content);
+  const invoices = await db.invoices.orderBy("createdAt").reverse().toArray();
+  const customers = new Map();
+  invoices.forEach((invoice) => {
+    const key = `${invoice.customerPhone}|${invoice.customerName}`;
+    if (!customers.has(key)) customers.set(key, { name: invoice.customerName, phone: invoice.customerPhone, count: 0, total: 0, last: invoice.createdAt });
+    const customer = customers.get(key);
+    customer.count += 1;
+    customer.total += Number(invoice.total) || 0;
+  });
+  const rows = [...customers.values()];
+  content.innerHTML = `<section class="page-heading"><div><p class="eyebrow">قاعدة العملاء</p><h1>العملاء</h1><p class="muted">${rows.length} عميل مسجل من الفواتير.</p></div><span class="count-chip">${rows.length} عميل</span></section>
+    <section class="panel list-panel">${rows.length ? `<div class="table-wrap"><table><thead><tr><th>العميل</th><th>رقم واتساب</th><th>عدد الفواتير</th><th>إجمالي المشتريات</th><th>آخر طلب</th></tr></thead><tbody>
+      ${rows.map((customer) => `<tr><td><strong>${escapeHtml(customer.name)}</strong></td><td>${escapeHtml(customer.phone)}</td><td>${customer.count}</td><td>${formatMoney(customer.total)}</td><td>${formatDate(customer.last)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty-state"><strong>لا يوجد عملاء بعد</strong></div>`}</section>`;
+}
+
+async function renderExpenses(content) {
+  if (!hasFullAccess()) return showRestricted(content);
+  content.innerHTML = `<section class="page-heading"><div><p class="eyebrow">إدارة المصروفات</p><h1>المصاريف</h1><p class="muted">سجل المصاريف التشغيلية للفرع.</p></div></section>
+    <section class="panel empty-state" style="min-height:260px"><span class="empty-icon">◫</span><strong>قسم المصاريف جاهز للتفعيل</strong><p>لا توجد مصاريف مسجلة في النسخة الحالية.</p></section>`;
+}
+
+async function renderReports(content) {
+  if (!hasFullAccess()) return showRestricted(content);
+  const invoices = await db.invoices.orderBy("createdAt").reverse().toArray();
+  const active = invoices.filter((invoice) => invoice.status !== "ملغي");
+  const sales = active.reduce((sum, invoice) => sum + Number(invoice.total || 0), 0);
+  const cashPaid = active.reduce((sum, invoice) => sum + Number(invoice.amountPaid || 0), 0);
+  const profit = active.reduce((sum, invoice) => sum + Number(invoice.items?.reduce((itemSum, item) => itemSum + Number(item.margin || 0), 0) || 0), 0);
+  content.innerHTML = `<section class="page-heading"><div><p class="eyebrow">تحليل المبيعات</p><h1>التقارير</h1><p class="muted">ملخص الفواتير والنقد والأرباح المسجلة.</p></div></section>
+    <div class="reports-grid">
+      <section class="panel report-card"><span>إجمالي المبيعات</span><strong>${formatMoney(sales)}</strong></section>
+      <section class="panel report-card"><span>المبلغ المحصل</span><strong>${formatMoney(cashPaid)}</strong></section>
+      <section class="panel report-card"><span>الربح الإجمالي</span><strong>${formatMoney(profit)}</strong></section>
+      <section class="panel report-card"><span>الفواتير النشطة</span><strong>${active.length}</strong></section>
+    </div>`;
+}
+
+function showRestricted(content) {
+  content.innerHTML = `<section class="panel empty-state" style="min-height:360px"><span class="empty-icon">⛔</span><strong>هذه الصلاحية غير متاحة لحسابك</strong><p>صلاحية الكاشير 1 والكاشير 2 محددة للبيع وطباعة فاتوراتهم فقط.</p></section>`;
 }
 
 function invoiceRows(invoices) {
@@ -735,7 +816,7 @@ function showInvoice(invoice) {
     <div class="invoice-customer"><div><small>اسم العميل</small><strong>${escapeHtml(invoice.customerName)}</strong></div><div><small>واتساب</small><strong>${escapeHtml(invoice.customerPhone)}</strong></div><div><small>الكاشير</small><strong>${escapeHtml(invoice.cashierName)}</strong></div></div>
     <div class="invoice-products">${invoice.items.map((item) => `<section class="invoice-product">
       <div class="invoice-product-row"><strong>${escapeHtml(item.name)}</strong><b>${formatMoney(item.price)}</b></div>
-      <small>السعر الأساسي ${formatMoney(item.basePrice)} · الهامش ${formatMoney(item.margin)} (${escapeHtml(invoice.marginPercent)}%)</small>
+      ${hasFullAccess() ? `<small>السعر الأساسي ${formatMoney(item.basePrice)} · الهامش ${formatMoney(item.margin)} (${escapeHtml(invoice.marginPercent)}%)</small>` : ""}
       <small>IMEI: ${escapeHtml(item.imei || "غير مسجل")}</small>
       ${normalizeText(item.name).includes("iphone") ? `<small>البطارية: ${escapeHtml(item.battery || "—")}% · حالة الضريبة: ${escapeHtml(item.taxStatus)}</small>` : ""}
     </section>`).join("")}</div>
@@ -745,7 +826,7 @@ function showInvoice(invoice) {
     <div class="invoice-foot">حالة الطلب: ${escapeHtml(invoice.status)}<br>شكرًا لاختياركم أبو سيفين فون</div>
   </article>
   <div class="dialog-actions no-print">
-    <button id="whatsapp-customer" class="button secondary">إرسال للعميل واتساب</button>
+    ${hasFullAccess() ? `<button id="whatsapp-customer" class="button secondary">إرسال للعميل واتساب</button>` : ""}
     ${hasFullAccess() ? `<button id="whatsapp-owner" class="button secondary">إرسال نسخة للمالك</button>` : ""}
     <button id="print-invoice" class="button primary">طباعة / حفظ PDF</button>
     ${hasFullAccess() ? `<button id="cancel-order" class="button danger-outline" ${invoice.status === "ملغي" ? "disabled" : ""}>إلغاء الطلب</button>` : ""}
@@ -754,7 +835,7 @@ function showInvoice(invoice) {
   if (!dialog.open) dialog.showModal();
   $("#close-invoice").addEventListener("click", () => dialog.close());
   $("#print-invoice").addEventListener("click", () => window.print());
-  $("#whatsapp-customer").addEventListener("click", () => openWhatsApp(invoice.customerPhone, invoice));
+  $("#whatsapp-customer")?.addEventListener("click", () => openWhatsApp(invoice.customerPhone, invoice));
   $("#whatsapp-owner")?.addEventListener("click", () => openWhatsApp(state.settings.ownerWhatsapp, invoice));
   $("#cancel-order")?.addEventListener("click", () => cancelInvoice(invoice));
 }
@@ -827,6 +908,10 @@ $("#login-form").addEventListener("submit", async (event) => {
 $("#main-nav").addEventListener("click", async (event) => {
   const button = event.target.closest("[data-view]");
   if (!button) return;
+  if (!canAccessView(button.dataset.view)) {
+    showToast("لا تملك صلاحية الدخول إلى هذا القسم.", "error");
+    return;
+  }
   state.view = button.dataset.view;
   renderNavigation();
   await renderView();

@@ -3,6 +3,12 @@ import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   base: process.env.VITE_BASE || "./",
+  server: {
+    allowedHosts: [".adcproxy.io"],
+  },
+  preview: {
+    allowedHosts: [".adcproxy.io"],
+  },
   plugins: [
     VitePWA({
       registerType: "autoUpdate",
